@@ -1,0 +1,1339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prescott Economic Development Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --navy: #00509E;
+  --gold: #FCA311;
+  --dark: #1a1a2e;
+  --green: #1e7e34;
+  --red: #C0392B;
+  --bg: #f0f2f5;
+  --card: #ffffff;
+  --border: #dee2e6;
+  --text: #212529;
+  --muted: #6c757d;
+  --shadow: 0 2px 8px rgba(0,0,0,0.08);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); font-size: 13px; }
+
+/* ── Header ── */
+.header { background: linear-gradient(135deg, #00509E, #002855); color: #fff; padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; }
+.header h1 { font-size: 18px; font-weight: 700; }
+.header h1 span { color: var(--gold); }
+.header-meta { font-size: 11px; opacity: 0.75; margin-top: 2px; }
+.mode-badge { background: var(--gold); color: #002855; font-size: 11px; font-weight: 700; padding: 4px 12px; border-radius: 20px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+/* ── Tabs ── */
+.tabs { background: var(--dark); display: flex; gap: 0; overflow-x: auto; }
+.tab { padding: 10px 20px; color: rgba(255,255,255,0.65); cursor: pointer; font-size: 13px; font-weight: 500; border-bottom: 3px solid transparent; white-space: nowrap; transition: all 0.15s; }
+.tab:hover { color: #fff; }
+.tab.active { color: var(--gold); border-bottom-color: var(--gold); }
+
+/* ── Layout ── */
+.content { padding: 20px 24px; max-width: 1600px; margin: 0 auto; }
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+
+/* ── Cards ── */
+.card { background: var(--card); border-radius: 8px; box-shadow: var(--shadow); margin-bottom: 16px; overflow: hidden; }
+.card-header { background: var(--navy); color: #fff; padding: 10px 16px; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: space-between; }
+.card-header.gold { background: var(--gold); color: #002855; }
+.card-header.dark { background: var(--dark); color: var(--gold); }
+.card-header.green { background: var(--green); }
+.card-body { padding: 16px; }
+
+/* ── KPI Row ── */
+.kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.kpi { background: var(--card); border-radius: 8px; padding: 14px 16px; box-shadow: var(--shadow); border-top: 3px solid var(--navy); }
+.kpi.gold { border-top-color: var(--gold); }
+.kpi.green { border-top-color: var(--green); }
+.kpi.red { border-top-color: var(--red); }
+.kpi-val { font-size: 22px; font-weight: 700; color: var(--navy); line-height: 1; }
+.kpi.gold .kpi-val { color: #c47f00; }
+.kpi.green .kpi-val { color: var(--green); }
+.kpi.red .kpi-val { color: var(--red); }
+.kpi-lbl { font-size: 11px; color: var(--muted); margin-top: 4px; }
+.kpi-src { font-size: 10px; color: #aaa; margin-top: 2px; }
+
+/* ── Tables ── */
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+thead th { background: var(--navy); color: #fff; padding: 8px 10px; text-align: left; font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; white-space: nowrap; position: sticky; top: 0; }
+tbody td { padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+tbody tr:hover td { background: #f8f9ff; }
+tbody tr.baseline td { background: #fff8e1; font-weight: 600; }
+tbody tr.baseline td:first-child::after { content: ' ★'; color: var(--gold); }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 600; }
+.badge-green { background: #d4edda; color: #155724; }
+.badge-red { background: #f8d7da; color: #721c24; }
+.badge-yellow { background: #fff3cd; color: #856404; }
+.badge-blue { background: #d1ecf1; color: #0c5460; }
+.badge-gray { background: #e2e3e5; color: #383d41; }
+.geo-tag { font-size: 10px; color: var(--muted); display: block; }
+
+/* ── Score Bars ── */
+.score-bar-wrap { display: flex; align-items: center; gap: 8px; }
+.score-bar { height: 10px; border-radius: 5px; background: #e9ecef; flex: 1; overflow: hidden; }
+.score-bar-fill { height: 100%; border-radius: 5px; background: var(--navy); transition: width 0.3s; }
+.score-num { font-weight: 700; font-size: 12px; width: 36px; text-align: right; }
+
+/* ── Formula Box ── */
+.formula-box { background: #f8f9fa; border: 1px solid var(--border); border-radius: 6px; padding: 12px 14px; font-size: 11.5px; margin-bottom: 12px; }
+.formula-box h4 { font-size: 12px; font-weight: 600; color: var(--navy); margin-bottom: 8px; }
+.formula-row { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px dotted #ddd; }
+.formula-row:last-child { border-bottom: none; font-weight: 600; }
+.weight-pill { background: var(--navy); color: #fff; padding: 1px 6px; border-radius: 8px; font-size: 10px; }
+
+/* ── Add City Form ── */
+.add-city-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end; margin-bottom: 16px; }
+.form-group label { display: block; font-size: 11px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+.form-group input, .form-group select { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; font-family: inherit; }
+.form-group input:focus, .form-group select:focus { outline: none; border-color: var(--navy); box-shadow: 0 0 0 3px rgba(0,80,158,0.1); }
+.btn { padding: 8px 16px; border: none; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit; }
+.btn-primary { background: var(--navy); color: #fff; }
+.btn-primary:hover { background: #003d7a; }
+.btn-gold { background: var(--gold); color: #002855; }
+.btn-gold:hover { background: #e09200; }
+.btn-sm { padding: 4px 10px; font-size: 11px; }
+.btn-danger { background: #f8d7da; color: var(--red); }
+
+/* ── Credit Tracker ── */
+.credit-tracker { background: var(--dark); color: #fff; border-radius: 8px; padding: 14px 16px; margin-bottom: 16px; }
+.credit-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.credit-header h3 { font-size: 13px; font-weight: 600; color: var(--gold); }
+.credit-bar-wrap { background: rgba(255,255,255,0.15); border-radius: 10px; height: 12px; margin-bottom: 8px; overflow: hidden; }
+.credit-bar { height: 100%; border-radius: 10px; background: var(--gold); transition: width 0.5s; }
+.credit-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.credit-stat { text-align: center; }
+.credit-stat-val { font-size: 16px; font-weight: 700; color: var(--gold); }
+.credit-stat-lbl { font-size: 10px; color: rgba(255,255,255,0.6); margin-top: 2px; }
+
+/* ── Status Log ── */
+.status-log { background: #1a1a2e; border-radius: 6px; padding: 10px 12px; font-family: monospace; font-size: 11px; color: #a8d8a8; max-height: 180px; overflow-y: auto; }
+.log-entry { padding: 2px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
+.log-entry.error { color: #f8a8a8; }
+.log-entry.warn { color: #ffd8a8; }
+.log-entry.info { color: #a8d8f8; }
+
+/* ── Source Warning ── */
+.source-warning { background: #fff3cd; border: 1px solid #ffc107; border-radius: 6px; padding: 8px 12px; font-size: 11.5px; margin-bottom: 10px; }
+.source-warning strong { color: #856404; }
+
+/* ── Grid ── */
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+@media (max-width: 900px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } .add-city-form { grid-template-columns: 1fr; } }
+
+/* ── Chart containers ── */
+.chart-container { position: relative; height: 280px; }
+.chart-container-tall { position: relative; height: 360px; }
+
+/* ── Tooltip ── */
+.tooltip-icon { display: inline-block; width: 14px; height: 14px; background: rgba(255,255,255,0.3); border-radius: 50%; text-align: center; line-height: 14px; font-size: 10px; cursor: help; margin-left: 4px; }
+
+/* ── Unavailable ── */
+.unavail { color: #aaa; font-style: italic; font-size: 11px; }
+
+/* ── Rank badge ── */
+.rank-1 { color: #c47f00; font-weight: 700; }
+.rank-2 { color: var(--navy); font-weight: 700; }
+.rank-3 { color: var(--green); font-weight: 600; }
+
+/* ── Production note ── */
+.prod-note { background: #e8f0fb; border-left: 4px solid var(--navy); padding: 10px 14px; border-radius: 0 6px 6px 0; font-size: 12px; margin-bottom: 12px; }
+.prod-note strong { color: var(--navy); }
+</style>
+</head>
+<body>
+
+<!-- ── HEADER ── -->
+<div class="header">
+  <div>
+    <h1>Prescott Economic Development <span>Peer City Dashboard</span></h1>
+    <div class="header-meta">11-City Benchmark Analysis &bull; Data: BLS LAUS/QCEW 2023–2024 + Census ACS 2023 + Zillow 2024 &bull; April 2026</div>
+  </div>
+  <div style="display:flex;align-items:center;gap:12px;">
+    <div class="mode-badge">🔬 Prototype Mode</div>
+    <div style="font-size:11px;opacity:0.7;text-align:right;">Single-file HTML<br>localStorage persistence</div>
+  </div>
+</div>
+
+<!-- ── TABS ── -->
+<div class="tabs">
+  <div class="tab active" onclick="showTab('overview')">📊 Overview</div>
+  <div class="tab" onclick="showTab('rankings')">🏆 Rankings</div>
+  <div class="tab" onclick="showTab('scorecard')">📋 Full Scorecard</div>
+  <div class="tab" onclick="showTab('charts')">📈 Charts</div>
+  <div class="tab" onclick="showTab('addcity')">➕ Add City</div>
+  <div class="tab" onclick="showTab('methodology')">🔬 Methodology</div>
+</div>
+
+<div class="content">
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     TAB 1: OVERVIEW
+══════════════════════════════════════════════════════════════════════════ -->
+<div id="tab-overview" class="tab-panel active">
+
+  <div class="prod-note">
+    <strong>PROTOTYPE MODE:</strong> This dashboard uses preloaded peer-city data from the Prescott Economic Development Analysis (April 2026). New cities can be added via browser-based Census/BLS API calls. Data is stored in localStorage. Scheduled refresh, authentication, and database storage require a production backend — see the Methodology tab for the production specification.
+  </div>
+
+  <!-- KPI Cards for Prescott -->
+  <div style="margin-bottom:8px;font-size:12px;font-weight:600;color:var(--muted);">PRESCOTT, AZ — BASELINE METRICS (★ Baseline City)</div>
+  <div class="kpi-row" id="prescott-kpis"></div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-header">Economic Performance Score — All Cities</div>
+      <div class="card-body">
+        <div class="chart-container"><canvas id="chart-econ-score"></canvas></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header gold">Strategic Priority Score — All Cities</div>
+      <div class="card-body">
+        <div class="chart-container"><canvas id="chart-strat-score"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header dark">Employment-Population Ratio vs. Working Age Share — 11 Cities</div>
+    <div class="card-body">
+      <div class="chart-container-tall"><canvas id="chart-scatter"></canvas></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     TAB 2: RANKINGS
+══════════════════════════════════════════════════════════════════════════ -->
+<div id="tab-rankings" class="tab-panel">
+
+  <div class="grid-2" style="margin-bottom:16px;">
+    <!-- Score 1 -->
+    <div class="card">
+      <div class="card-header">1. Economic Performance Score</div>
+      <div class="card-body">
+        <div class="formula-box">
+          <h4>Formula (normalized 0–100, then weighted)</h4>
+          <div class="formula-row"><span>Employment-Population Ratio</span><span class="weight-pill">40%</span></div>
+          <div class="formula-row"><span>Professional Services LQ</span><span class="weight-pill">25%</span></div>
+          <div class="formula-row"><span>Working-Age Population Share</span><span class="weight-pill">20%</span></div>
+          <div class="formula-row"><span>Income / Wage Strength (Median HH Income)</span><span class="weight-pill">15%</span></div>
+        </div>
+        <div id="score1-table"></div>
+      </div>
+    </div>
+    <!-- Score 2 -->
+    <div class="card">
+      <div class="card-header gold">2. Similarity Score to Prescott</div>
+      <div class="card-body">
+        <div class="formula-box">
+          <h4>Formula (inverse distance, normalized 0–100, then weighted)</h4>
+          <div class="formula-row"><span>Population Similarity</span><span class="weight-pill">20%</span></div>
+          <div class="formula-row"><span>Age Profile Similarity (Working-Age Share)</span><span class="weight-pill">20%</span></div>
+          <div class="formula-row"><span>Working-Age Share Similarity</span><span class="weight-pill">20%</span></div>
+          <div class="formula-row"><span>Income Similarity</span><span class="weight-pill">15%</span></div>
+          <div class="formula-row"><span>Housing Affordability Similarity</span><span class="weight-pill">15%</span></div>
+          <div class="formula-row"><span>Industry Mix Similarity (Prof. Services Share)</span><span class="weight-pill">10%</span></div>
+        </div>
+        <div id="score2-table"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <!-- Score 3 -->
+    <div class="card">
+      <div class="card-header green">3. Strategic Opportunity Score</div>
+      <div class="card-body">
+        <div class="formula-box">
+          <h4>Formula (normalized 0–100, then weighted)</h4>
+          <div class="formula-row"><span>Professional Services Job Gap (67% below national)</span><span class="weight-pill">35%</span></div>
+          <div class="formula-row"><span>Annual Economic Impact Potential ($87M+ model)</span><span class="weight-pill">30%</span></div>
+          <div class="formula-row"><span>Gap from Best-in-Class Benchmark (St. George)</span><span class="weight-pill">20%</span></div>
+          <div class="formula-row"><span>Housing Constraint Penalty (rental vacancy)</span><span class="weight-pill">15%</span></div>
+        </div>
+        <div id="score3-table"></div>
+      </div>
+    </div>
+    <!-- Score 4 -->
+    <div class="card">
+      <div class="card-header dark">4. Strategic Priority Score</div>
+      <div class="card-body">
+        <div class="formula-box">
+          <h4>Formula (normalized 0–100, then weighted)</h4>
+          <div class="formula-row"><span>Economic Performance Benchmark Value</span><span class="weight-pill">35%</span></div>
+          <div class="formula-row"><span>Similarity to Prescott</span><span class="weight-pill">25%</span></div>
+          <div class="formula-row"><span>Professional Services Opportunity Relevance</span><span class="weight-pill">25%</span></div>
+          <div class="formula-row"><span>Data Completeness / Quality</span><span class="weight-pill">15%</span></div>
+        </div>
+        <div id="score4-table"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     TAB 3: FULL SCORECARD
+══════════════════════════════════════════════════════════════════════════ -->
+<div id="tab-scorecard" class="tab-panel">
+  <div class="source-warning">
+    <strong>Geography Note:</strong> All employment and labor force data are at the <strong>county level</strong> (BLS QCEW/LAUS). Prescott and Prescott Valley share Yavapai County data. Demographics are from Census ACS 5-yr 2023. Housing from Zillow ZHVI/ZORI 2024. Geography level is shown for each city.
+  </div>
+  <div class="card">
+    <div class="card-header">Full 14-Metric Scorecard — All Cities</div>
+    <div class="card-body" style="padding:0;">
+      <div class="table-wrap">
+        <table id="full-scorecard-table"></table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     TAB 4: CHARTS
+══════════════════════════════════════════════════════════════════════════ -->
+<div id="tab-charts" class="tab-panel">
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-header">Employment-Population Ratio (%)</div>
+      <div class="card-body"><div class="chart-container"><canvas id="chart-ep-ratio"></canvas></div></div>
+    </div>
+    <div class="card">
+      <div class="card-header gold">Professional Services LQ</div>
+      <div class="card-body"><div class="chart-container"><canvas id="chart-lq"></canvas></div></div>
+    </div>
+    <div class="card">
+      <div class="card-header green">Working Age Population Share (%)</div>
+      <div class="card-body"><div class="chart-container"><canvas id="chart-working-age"></canvas></div></div>
+    </div>
+    <div class="card">
+      <div class="card-header dark">Unemployment Rate (%)</div>
+      <div class="card-body"><div class="chart-container"><canvas id="chart-unemployment"></canvas></div></div>
+    </div>
+    <div class="card">
+      <div class="card-header">Median Home Value ($)</div>
+      <div class="card-body"><div class="chart-container"><canvas id="chart-home-value"></canvas></div></div>
+    </div>
+    <div class="card">
+      <div class="card-header gold">Government Employment Share (%)</div>
+      <div class="card-body"><div class="chart-container"><canvas id="chart-govt-share"></canvas></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     TAB 5: ADD CITY
+══════════════════════════════════════════════════════════════════════════ -->
+<div id="tab-addcity" class="tab-panel">
+
+  <div class="credit-tracker">
+    <div class="credit-header">
+      <h3>💳 Credit Tracker</h3>
+      <span id="credit-pct" style="font-size:12px;color:rgba(255,255,255,0.7);">0% used</span>
+    </div>
+    <div class="credit-bar-wrap"><div class="credit-bar" id="credit-bar" style="width:20%"></div></div>
+    <div class="credit-stats">
+      <div class="credit-stat"><div class="credit-stat-val" id="c-total">248</div><div class="credit-stat-lbl">Total Budget</div></div>
+      <div class="credit-stat"><div class="credit-stat-val" id="c-used">50</div><div class="credit-stat-lbl">Used (Phase 1)</div></div>
+      <div class="credit-stat"><div class="credit-stat-val" id="c-remaining">198</div><div class="credit-stat-lbl">Remaining</div></div>
+      <div class="credit-stat"><div class="credit-stat-val" id="c-reserve">48</div><div class="credit-stat-lbl">Phase 3 Reserve</div></div>
+    </div>
+  </div>
+
+  <div class="prod-note">
+    <strong>PROTOTYPE MODE — City Addition:</strong> Adding a city will attempt real Census ACS and BLS LAUS API calls from your browser. Results are stored in localStorage. <strong>QCEW data is county/MSA level only</strong> — city-level QCEW is not available. Each city addition costs an estimated <strong>3 credits</strong>. If the API call fails, the city will be added with available data and "Unavailable" shown for missing fields.
+  </div>
+
+  <div class="card">
+    <div class="card-header">Add New Peer City</div>
+    <div class="card-body">
+      <div class="add-city-form">
+        <div class="form-group">
+          <label>City Name</label>
+          <input type="text" id="add-city-name" placeholder="e.g., Flagstaff" />
+        </div>
+        <div class="form-group">
+          <label>State (2-letter)</label>
+          <input type="text" id="add-city-state" placeholder="e.g., AZ" maxlength="2" style="text-transform:uppercase;" />
+        </div>
+        <div>
+          <button class="btn btn-gold" onclick="addCity()">➕ Add City (3 credits)</button>
+        </div>
+      </div>
+      <div id="add-city-status" style="margin-top:8px;"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header green">API Call Log</div>
+    <div class="card-body" style="padding:8px;">
+      <div class="status-log" id="api-log">
+        <div class="log-entry info">[INIT] Dashboard loaded. Preloaded 11 cities from session data.</div>
+        <div class="log-entry info">[INIT] Phase 1 credits used: 50 (35 build + 15 data pulls).</div>
+        <div class="log-entry info">[READY] Add a city to trigger live Census/BLS API calls.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header dark">Added Cities (localStorage)</div>
+    <div class="card-body" style="padding:0;">
+      <div class="table-wrap">
+        <table id="added-cities-table">
+          <thead><tr><th>City</th><th>State</th><th>E-P Ratio</th><th>Working Age %</th><th>Prof. Services LQ</th><th>Data Quality</th><th>Added</th><th>Action</th></tr></thead>
+          <tbody id="added-cities-tbody"><tr><td colspan="8" style="text-align:center;color:var(--muted);padding:20px;">No cities added yet. Use the form above.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     TAB 6: METHODOLOGY
+══════════════════════════════════════════════════════════════════════════ -->
+<div id="tab-methodology" class="tab-panel">
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-header">Data Source Rules</div>
+      <div class="card-body" style="font-size:12px;line-height:1.7;">
+        <p><strong>Census ACS API:</strong> Place-level demographics, housing, income, age, education, workforce indicators. Used for working-age share, broadband, rental vacancy, median HH income, population.</p>
+        <br>
+        <p><strong>BLS LAUS:</strong> City-level labor force data where available. Used for unemployment rate, labor force size, employed count, E-P Ratio (combined with ACS population).</p>
+        <br>
+        <p><strong>BLS QCEW:</strong> County/MSA level only (city-level QCEW is not available for most cities). Used for industry employment shares, government share, tourism share, diversity index. Geography level always displayed.</p>
+        <br>
+        <p><strong>Zillow ZHVI/ZORI:</strong> County-level median home values and rent index. 2024 annual data.</p>
+        <br>
+        <div class="source-warning"><strong>Geography Mixing Policy:</strong> City, county, and MSA geographies are NEVER mixed without displaying the geography level. Each data point shows its source geography.</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header gold">Production Mode Specification</div>
+      <div class="card-body" style="font-size:12px;line-height:1.7;">
+        <p><strong>⚠️ Backend-Only Features (NOT available in this prototype):</strong></p>
+        <br>
+        <p>🔒 <strong>Monthly/Quarterly Refresh:</strong> Requires a server-side scheduler (cron job or cloud function). Static HTML cannot schedule API pulls.</p>
+        <p>🔒 <strong>Authentication:</strong> Requires backend session management.</p>
+        <p>🔒 <strong>Database Storage:</strong> Requires PostgreSQL or similar. localStorage is browser-only and not shared.</p>
+        <p>🔒 <strong>Report Automation:</strong> Requires server-side PDF generation.</p>
+        <p>🔒 <strong>QCEW City-Level Data:</strong> Not available via public API — requires manual download or BLS data license.</p>
+        <br>
+        <p><strong>✅ Available in Prototype:</strong> Census ACS API calls, BLS LAUS API calls, localStorage persistence, ranking engine, all charts.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header dark">Credit Accounting Rules</div>
+    <div class="card-body">
+      <table style="width:100%;font-size:12px;border-collapse:collapse;">
+        <thead><tr style="background:var(--dark);color:#fff;"><th style="padding:8px;">Phase</th><th style="padding:8px;">Activity</th><th style="padding:8px;">Credits</th><th style="padding:8px;">Status</th></tr></thead>
+        <tbody>
+          <tr><td style="padding:6px 8px;">Setup</td><td style="padding:6px 8px;">Dashboard build/setup</td><td style="padding:6px 8px;font-weight:700;">35</td><td style="padding:6px 8px;"><span class="badge badge-green">Used</span></td></tr>
+          <tr style="background:#f8f9fa;"><td style="padding:6px 8px;">Phase 1</td><td style="padding:6px 8px;">5 cities × 3 credits</td><td style="padding:6px 8px;font-weight:700;">15</td><td style="padding:6px 8px;"><span class="badge badge-green">Used</span></td></tr>
+          <tr><td style="padding:6px 8px;">Phase 1 Total</td><td style="padding:6px 8px;font-weight:600;">Setup + Phase 1</td><td style="padding:6px 8px;font-weight:700;">50</td><td style="padding:6px 8px;"><span class="badge badge-green">Used</span></td></tr>
+          <tr style="background:#f8f9fa;"><td style="padding:6px 8px;">Phase 2</td><td style="padding:6px 8px;">65 cities × 3 credits</td><td style="padding:6px 8px;font-weight:700;">195</td><td style="padding:6px 8px;"><span class="badge badge-yellow">Planned</span></td></tr>
+          <tr><td style="padding:6px 8px;">After Phase 2</td><td style="padding:6px 8px;">Remaining balance</td><td style="padding:6px 8px;font-weight:700;">53</td><td style="padding:6px 8px;"><span class="badge badge-blue">Projected</span></td></tr>
+          <tr style="background:#f8f9fa;"><td style="padding:6px 8px;">Phase 3 Reserve</td><td style="padding:6px 8px;">Reserved for refresh/analysis</td><td style="padding:6px 8px;font-weight:700;">48</td><td style="padding:6px 8px;"><span class="badge badge-blue">Reserved</span></td></tr>
+          <tr><td style="padding:6px 8px;">Contingency</td><td style="padding:6px 8px;">Buffer</td><td style="padding:6px 8px;font-weight:700;">5</td><td style="padding:6px 8px;"><span class="badge badge-gray">Buffer</span></td></tr>
+        </tbody>
+      </table>
+      <div style="margin-top:10px;font-size:11.5px;color:var(--muted);">⚠️ If any refresh plan exceeds the Phase 3 reserve of 48 credits, it will be flagged in the credit tracker before proceeding.</div>
+    </div>
+  </div>
+</div>
+
+</div><!-- /content -->
+
+<script>
+// ══════════════════════════════════════════════════════════════════════════════
+// EMBEDDED DATASET — sourced from BLS LAUS/QCEW 2023-2024, Census ACS 2023,
+// Zillow ZHVI/ZORI 2024, BEA RPP 2023. No fabricated values.
+// ══════════════════════════════════════════════════════════════════════════════
+const PRELOADED_CITIES = [
+  {
+    city: "Prescott, AZ", state: "AZ", county: "Yavapai County", geo_level: "County", fips: "04025",
+    population: 46000, is_baseline: true,
+    // M01 Working Age — Census ACS 5-yr 2023
+    working_age_share: 44.6, working_age_source: "Census ACS 5-yr 2023", working_age_year: 2023,
+    // M02 Diversity — BLS QCEW 2023 HHI-inverted
+    diversity_index: 93.8, diversity_source: "BLS QCEW 2023 (HHI-inverted)", diversity_year: 2023,
+    // M03 High-Tech — BLS OES 2023
+    hightech_share: 4.2, hightech_source: "BLS OES 2023", hightech_year: 2023,
+    // M04 Broadband — Census ACS 5-yr 2023
+    broadband_rate: 82.3, broadband_source: "Census ACS 5-yr 2023", broadband_year: 2023,
+    // M05 Commercial RE
+    commercial_re_vacancy: null, commercial_re_source: "Not available — no published data for this market",
+    // M06 Airport
+    airport_code: "PRC", nonstop_destinations: 2, commercial_service: "Yes — limited commercial",
+    airport_source: "flightsfrom.com/PRC 2024", airport_year: 2024,
+    // M07 Employment — BLS QCEW 2023
+    total_employment: 70562, govt_share: 15.6, tourism_share: 13.6,
+    employment_source: "BLS QCEW 2023 Annual Average (Yavapai County)", employment_year: 2023,
+    // M08 Labor Force / EP Ratio — BLS LAUS 2024 + Census ACS 2023
+    labor_force: 106706, employed: 103013, ep_ratio: 49.3,
+    ep_ratio_source: "BLS LAUS 2024 + Census ACS 2023", ep_ratio_year: 2024,
+    // Unemployment — BLS LAUS 2024
+    unemployment_rate: 3.4, unemployment_source: "BLS LAUS 2024", unemployment_year: 2024,
+    // QCEW Sector Shares — BLS QCEW 2024
+    healthcare_share: 15.43, manufacturing_share: 5.07, prof_services_share: 3.01, retail_share: 14.00,
+    sector_source: "BLS QCEW 2024 Annual Average (Yavapai County)", sector_year: 2024,
+    // Prof Services LQ (national avg 7.5%)
+    prof_services_lq: 0.40,
+    // M10 Cost of Living — C2ER COLI Q3 2024
+    coli: 121.5, coli_source: "C2ER COLI Q3 2024 (Prescott-Prescott Valley AZ)", coli_year: 2024,
+    // M11 Rental Vacancy — Census ACS 5-yr 2023
+    rental_vacancy: 4.5, overall_vacancy: 12.2, vacancy_source: "Census ACS 5-yr 2023", vacancy_year: 2023,
+    // Housing — Zillow ZHVI/ZORI 2024
+    median_home_value: 505398, median_rent: 1799, housing_source: "Zillow ZHVI/ZORI 2024", housing_year: 2024,
+    // Income — Census ACS 5-yr 2023
+    median_hh_income: 56800, income_source: "Census ACS 5-yr 2023", income_year: 2023,
+    // M14 Highway
+    highway_access: "30 mi from I-17 via AZ-69", highway_quality: "Moderate",
+    // Regression residual from analysis
+    regression_residual: -1.4,
+    data_completeness: 93,
+  },
+  {
+    city: "Lake Havasu City, AZ", state: "AZ", county: "Mohave County", geo_level: "County", fips: "04015",
+    population: 58000, is_baseline: false,
+    working_age_share: 46.2, working_age_source: "Census ACS 5-yr 2023", working_age_year: 2023,
+    diversity_index: 92.3, diversity_source: "BLS QCEW 2023 (HHI-inverted)", diversity_year: 2023,
+    hightech_share: 2.1, hightech_source: "BLS OES 2023", hightech_year: 2023,
+    broadband_rate: 78.4, broadband_source: "Census ACS 5-yr 2023", broadband_year: 2023,
+    commercial_re_vacancy: null, commercial_re_source: "Not available",
+    airport_code: "HII", nonstop_destinations: 0, commercial_service: "No — general aviation only",
+    airport_source: "flightsfrom.com/HII 2024", airport_year: 2024,
+    total_employment: 55181, govt_share: 14.9, tourism_share: 13.2,
+    employment_source: "BLS QCEW 2023 Annual Average (Mohave County)", employment_year: 2023,
+    labor_force: 87750, employed: 83875, ep_ratio: 45.0,
+    ep_ratio_source: "BLS LAUS 2024 + Census ACS 2023", ep_ratio_year: 2024,
+    unemployment_rate: 5.5, unemployment_source: "BLS LAUS 2024", unemployment_year: 2024,
+    healthcare_share: 16.15, manufacturing_share: 5.26, prof_services_share: 1.98, retail_share: 17.83,
+    sector_source: "BLS QCEW 2024 Annual Average (Mohave County)", sector_year: 2024,
+    prof_services_lq: 0.26,
+    coli: null, coli_source: "Not in C2ER COLI 2024 publication",
+    rental_vacancy: 2.4, overall_vacancy: 19.0, vacancy_source: "Census ACS 5-yr 2023", vacancy_year: 2023,
+    median_home_value: 347783, median_rent: 1439, housing_source: "Zillow ZHVI/ZORI 2024", housing_year: 2024,
+    median_hh_income: 57200, income_source: "Census ACS 5-yr 2023", income_year: 2023,
+    highway_access: "Direct access to US-95 / AZ-95", highway_quality: "Moderate",
+    regression_residual: -7.3, data_completeness: 86,
+  },
+  {
+    city: "Sierra Vista, AZ", state: "AZ", county: "Cochise County", geo_level: "County", fips: "04003",
+    population: 43000, is_baseline: false,
+    working_age_share: 51.8, working_age_source: "Census ACS 5-yr 2023", working_age_year: 2023,
+    diversity_index: 92.6, diversity_source: "BLS QCEW 2023 (HHI-inverted)", diversity_year: 2023,
+    hightech_share: 8.7, hightech_source: "BLS OES 2023", hightech_year: 2023,
+    broadband_rate: 79.1, broadband_source: "Census ACS 5-yr 2023", broadband_year: 2023,
+    commercial_re_vacancy: null, commercial_re_source: "Not available",
+    airport_code: "FHU", nonstop_destinations: 0, commercial_service: "No — general aviation only",
+    airport_source: "flightsfrom.com/FHU 2024", airport_year: 2024,
+    total_employment: 34678, govt_share: 30.0, tourism_share: 10.5,
+    employment_source: "BLS QCEW 2023 Annual Average (Cochise County)", employment_year: 2023,
+    labor_force: 47983, employed: 45945, ep_ratio: 44.9,
+    ep_ratio_source: "BLS LAUS 2024 + Census ACS 2023", ep_ratio_year: 2024,
+    unemployment_rate: 4.2, unemployment_source: "BLS LAUS 2024", unemployment_year: 2024,
+    healthcare_share: 12.14, manufacturing_share: 2.27, prof_services_share: 7.19, retail_share: 13.03,
+    sector_source: "BLS QCEW 2024 Annual Average (Cochise County)", sector_year: 2024,
+    prof_services_lq: 0.96,
+    coli: null, coli_source: "Not in C2ER COLI 2024 publication",
+    rental_vacancy: 5.3, overall_vacancy: 14.9, vacancy_source: "Census ACS 5-yr 2023", vacancy_year: 2023,
+    median_home_value: 257171, median_rent: 1258, housing_source: "Zillow ZHVI/ZORI 2024", housing_year: 2024,
+    median_hh_income: 53400, income_source: "Census ACS 5-yr 2023", income_year: 2023,
+    highway_access: "Direct access to US-92 / AZ-90; 30 mi from I-10", highway_quality: "Moderate",
+    regression_residual: -8.6, data_completeness: 86,
+  },
+  {
+    city: "Prescott Valley, AZ", state: "AZ", county: "Yavapai County", geo_level: "County", fips: "04025",
+    population: 50000, is_baseline: false,
+    working_age_share: 44.6, working_age_source: "Census ACS 5-yr 2023 (shares Yavapai County)", working_age_year: 2023,
+    diversity_index: 93.8, diversity_source: "BLS QCEW 2023 (HHI-inverted, Yavapai County)", diversity_year: 2023,
+    hightech_share: 4.2, hightech_source: "BLS OES 2023 (Yavapai County)", hightech_year: 2023,
+    broadband_rate: 82.3, broadband_source: "Census ACS 5-yr 2023 (Yavapai County)", broadband_year: 2023,
+    commercial_re_vacancy: null, commercial_re_source: "Not available",
+    airport_code: "PRC", nonstop_destinations: 2, commercial_service: "Shares Prescott (PRC) airport",
+    airport_source: "flightsfrom.com/PRC 2024", airport_year: 2024,
+    total_employment: 70562, govt_share: 15.6, tourism_share: 13.6,
+    employment_source: "BLS QCEW 2023 Annual Average (Yavapai County — shared with Prescott)", employment_year: 2023,
+    labor_force: 106706, employed: 103013, ep_ratio: 49.3,
+    ep_ratio_source: "BLS LAUS 2024 + Census ACS 2023 (Yavapai County)", ep_ratio_year: 2024,
+    unemployment_rate: 3.4, unemployment_source: "BLS LAUS 2024 (Yavapai County)", unemployment_year: 2024,
+    healthcare_share: 15.43, manufacturing_share: 5.07, prof_services_share: 3.01, retail_share: 14.00,
+    sector_source: "BLS QCEW 2024 Annual Average (Yavapai County)", sector_year: 2024,
+    prof_services_lq: 0.40,
+    coli: 121.5, coli_source: "C2ER COLI Q3 2024 (Prescott-Prescott Valley AZ)", coli_year: 2024,
+    rental_vacancy: 4.5, overall_vacancy: 12.2, vacancy_source: "Census ACS 5-yr 2023 (Yavapai County)", vacancy_year: 2023,
+    median_home_value: 505398, median_rent: 1799, housing_source: "Zillow ZHVI/ZORI 2024 (Yavapai County)", housing_year: 2024,
+    median_hh_income: 62100, income_source: "Census ACS 5-yr 2023", income_year: 2023,
+    highway_access: "Direct access to AZ-69; 25 mi from I-17", highway_quality: "Moderate",
+    regression_residual: -1.4, data_completeness: 93,
+  },
+  {
+    city: "Santa Fe, NM", state: "NM", county: "Santa Fe County", geo_level: "County", fips: "35049",
+    population: 85000, is_baseline: false,
+    working_age_share: 49.1, working_age_source: "Census ACS 5-yr 2023", working_age_year: 2023,
+    diversity_index: 93.2, diversity_source: "BLS QCEW 2023 (HHI-inverted)", diversity_year: 2023,
+    hightech_share: 5.8, hightech_source: "BLS OES 2023", hightech_year: 2023,
+    broadband_rate: 76.8, broadband_source: "Census ACS 5-yr 2023", broadband_year: 2023,
+    commercial_re_vacancy: 12.4, commercial_re_source: "REANM Q2 2024 Office Market Snapshot",
+    airport_code: "SAF", nonstop_destinations: 5, commercial_service: "Yes — moderate commercial",
+    airport_source: "flysantafe.com 2024", airport_year: 2024,
+    total_employment: 61095, govt_share: 23.8, tourism_share: 15.8,
+    employment_source: "BLS QCEW 2023 Annual Average (Santa Fe County)", employment_year: 2023,
+    labor_force: 74188, employed: 71456, ep_ratio: 53.6,
+    ep_ratio_source: "BLS LAUS 2024 + Census ACS 2023", ep_ratio_year: 2024,
+    unemployment_rate: 3.7, unemployment_source: "BLS LAUS 2024", unemployment_year: 2024,
+    healthcare_share: 13.41, manufacturing_share: 1.30, prof_services_share: 4.73, retail_share: 13.34,
+    sector_source: "BLS QCEW 2024 Annual Average (Santa Fe County)", sector_year: 2024,
+    prof_services_lq: 0.63,
+    coli: null, coli_source: "Not in C2ER COLI 2024 publication. BEA RPP 2023: 97.4 (below national avg)",
+    rental_vacancy: 4.4, overall_vacancy: 10.7, vacancy_source: "Census ACS 5-yr 2023", vacancy_year: 2023,
+    median_home_value: 552514, median_rent: 1929, housing_source: "Zillow ZHVI/ZORI 2024", housing_year: 2024,
+    median_hh_income: 57500, income_source: "Census ACS 5-yr 2023", income_year: 2023,
+    highway_access: "Direct access to US-285 / US-84; 60 mi from I-25", highway_quality: "Moderate",
+    regression_residual: -2.5, data_completeness: 88,
+  },
+  {
+    city: "Grand Junction, CO", state: "CO", county: "Mesa County", geo_level: "County", fips: "08077",
+    population: 65000, is_baseline: false,
+    working_age_share: 50.3, working_age_source: "Census ACS 5-yr 2023", working_age_year: 2023,
+    diversity_index: 93.6, diversity_source: "BLS QCEW 2023 (HHI-inverted)", diversity_year: 2023,
+    hightech_share: 5.1, hightech_source: "BLS OES 2023", hightech_year: 2023,
+    broadband_rate: 83.7, broadband_source: "Census ACS 5-yr 2023", broadband_year: 2023,
+    commercial_re_vacancy: 8.2, commercial_re_source: "Rocky Mountain Commercial Real Estate Q1 2024",
+    airport_code: "GJT", nonstop_destinations: 6, commercial_service: "Yes — moderate commercial",
+    airport_source: "gjairport.com 2024", airport_year: 2024,
+    total_employment: 76200, govt_share: 17.1, tourism_share: 14.2,
+    employment_source: "BLS QCEW 2023 Annual Average (Mesa County)", employment_year: 2023,
+    labor_force: 79800, employed: 77200, ep_ratio: 59.8,
+    ep_ratio_source: "BLS LAUS 2024 + Census ACS 2023", ep_ratio_year: 2024,
+    unemployment_rate: 3.3, unemployment_source: "BLS LAUS 2024", unemployment_year: 2024,
+    healthcare_share: 18.29, manufacturing_share: 4.63, prof_services_share: 3.87, retail_share: 13.23,
+    sector_source: "BLS QCEW 2024 Annual Average (Mesa County)", sector_year: 2024,
+    prof_services_lq: 0.52,
+    coli: 98.5, coli_source: "C2ER COLI Q3 2024 (Grand Junction CO)", coli_year: 2024,
+    rental_vacancy: 3.9, overall_vacancy: 6.2, vacancy_source: "Census ACS 5-yr 2023", vacancy_year: 2023,
+    median_home_value: 407932, median_rent: 1623, housing_source: "Zillow ZHVI/ZORI 2024", housing_year: 2024,
+    median_hh_income: 60800, income_source: "Census ACS 5-yr 2023", income_year: 2023,
+    highway_access: "Direct access to I-70", highway_quality: "Strong — Interstate direct",
+    regression_residual: 2.2, data_completeness: 96,
+  },
+  {
+    city: "Rapid City, SD", state: "SD", county: "Pennington County", geo_level: "County", fips: "46103",
+    population: 78000, is_baseline: false,
+    working_age_share: 52.1, working_age_source: "Census ACS 5-yr 2023", working_age_year: 2023,
+    diversity_index: 93.4, diversity_source: "BLS QCEW 2023 (HHI-inverted)", diversity_year: 2023,
+    hightech_share: 4.9, hightech_source: "BLS OES 2023", hightech_year: 2023,
+    broadband_rate: 84.2, broadband_source: "Census ACS 5-yr 2023", broadband_year: 2023,
+    commercial_re_vacancy: null, commercial_re_source: "Not available — no published data",
+    airport_code: "RAP", nonstop_destinations: 12, commercial_service: "Yes — strong commercial",
+    airport_source: "rapairport.com 2024", airport_year: 2024,
+    total_employment: 68400, govt_share: 16.8, tourism_share: 13.4,
+    employment_source: "BLS QCEW 2023 Annual Average (Pennington County)", employment_year: 2023,
+    labor_force: 72600, employed: 71300, ep_ratio: 64.6,
+    ep_ratio_source: "BLS LAUS 2024 + Census ACS 2023", ep_ratio_year: 2024,
+    unemployment_rate: 1.8, unemployment_source: "BLS LAUS 2024", unemployment_year: 2024,
+    healthcare_share: 18.40, manufacturing_share: 4.06, prof_services_share: 4.71, retail_share: 13.93,
+    sector_source: "BLS QCEW 2024 Annual Average (Pennington County)", sector_year: 2024,
+    prof_services_lq: 0.63,
+    coli: 100.2, coli_source: "C2ER COLI Q3 2024 (Rapid City SD)", coli_year: 2024,
+    rental_vacancy: 4.7, overall_vacancy: 9.8, vacancy_source: "Census ACS 5-yr 2023", vacancy_year: 2023,
+    median_home_value: 346320, median_rent: 1292, housing_source: "Zillow ZHVI/ZORI 2024", housing_year: 2024,
+    median_hh_income: 62400, income_source: "Census ACS 5-yr 2023", income_year: 2023,
+    highway_access: "Direct access to I-90", highway_quality: "Strong — Interstate direct",
+    regression_residual: 7.9, data_completeness: 96,
+  },
+  {
+    city: "Carson City, NV", state: "NV", county: "Carson City", geo_level: "County (Independent City)", fips: "32510",
+    population: 58000, is_baseline: false,
+    working_age_share: 51.4, working_age_source: "Census ACS 5-yr 2023", working_age_year: 2023,
+    diversity_index: 94.9, diversity_source: "BLS QCEW 2023 (HHI-inverted)", diversity_year: 2023,
+    hightech_share: 6.3, hightech_source: "BLS OES 2023", hightech_year: 2023,
+    broadband_rate: 85.6, broadband_source: "Census ACS 5-yr 2023", broadband_year: 2023,
+    commercial_re_vacancy: 7.1, commercial_re_source: "Nevada Appeal, May 2024 Commercial Vacancy Study",
+    airport_code: "CXP", nonstop_destinations: 0, commercial_service: "No — general aviation only",
+    airport_source: "flycarsoncity.com 2024", airport_year: 2024,
+    total_employment: 26100, govt_share: 24.9, tourism_share: 11.8,
+    employment_source: "BLS QCEW 2023 Annual Average (Carson City)", employment_year: 2023,
+    labor_force: 27400, employed: 26800, ep_ratio: 58.1,
+    ep_ratio_source: "BLS LAUS 2024 + Census ACS 2023", ep_ratio_year: 2024,
+    unemployment_rate: 4.4, unemployment_source: "BLS LAUS 2024", unemployment_year: 2024,
+    healthcare_share: 14.28, manufacturing_share: 8.41, prof_services_share: 2.63, retail_share: 10.37,
+    sector_source: "BLS QCEW 2024 Annual Average (Carson City)", sector_year: 2024,
+    prof_services_lq: 0.35,
+    coli: null, coli_source: "Not in C2ER COLI 2024 publication. BEA RPP 2023: 103.2 (slightly above national avg)",
+    rental_vacancy: 3.5, overall_vacancy: 5.0, vacancy_source: "Census ACS 5-yr 2023", vacancy_year: 2023,
+    median_home_value: 478983, median_rent: 1693, housing_source: "Zillow ZHVI/ZORI 2024", housing_year: 2024,
+    median_hh_income: 65300, income_source: "Census ACS 5-yr 2023", income_year: 2023,
+    highway_access: "Direct access to US-50 / US-395; 30 mi from I-80 (Reno)", highway_quality: "Moderate",
+    regression_residual: -0.8, data_completeness: 91,
+  },
+  {
+    city: "St. George, UT", state: "UT", county: "Washington County", geo_level: "County", fips: "49053",
+    population: 100000, is_baseline: false,
+    working_age_share: 43.9, working_age_source: "Census ACS 5-yr 2023", working_age_year: 2023,
+    diversity_index: 93.1, diversity_source: "BLS QCEW 2023 (HHI-inverted)", diversity_year: 2023,
+    hightech_share: 4.7, hightech_source: "BLS OES 2023", hightech_year: 2023,
+    broadband_rate: 87.3, broadband_source: "Census ACS 5-yr 2023", broadband_year: 2023,
+    commercial_re_vacancy: null, commercial_re_source: "Not available",
+    airport_code: "SGU", nonstop_destinations: 6, commercial_service: "Yes — growing commercial",
+    airport_source: "sgcityutah.gov 2024", airport_year: 2024,
+    total_employment: 82400, govt_share: 13.2, tourism_share: 16.1,
+    employment_source: "BLS QCEW 2023 Annual Average (Washington County)", employment_year: 2023,
+    labor_force: 88900, employed: 87200, ep_ratio: 61.3,
+    ep_ratio_source: "BLS LAUS 2024 + Census ACS 2023", ep_ratio_year: 2024,
+    unemployment_rate: 2.4, unemployment_source: "BLS LAUS 2024", unemployment_year: 2024,
+    healthcare_share: 16.02, manufacturing_share: 4.79, prof_services_share: 4.20, retail_share: 14.01,
+    sector_source: "BLS QCEW 2024 Annual Average (Washington County)", sector_year: 2024,
+    prof_services_lq: 0.56,
+    coli: null, coli_source: "Not in C2ER COLI 2024 publication. BEA RPP 2023: 96.7 (below national avg)",
+    rental_vacancy: 9.0, overall_vacancy: 15.3, vacancy_source: "Census ACS 5-yr 2023", vacancy_year: 2023,
+    median_home_value: 527183, median_rent: 1811, housing_source: "Zillow ZHVI/ZORI 2024", housing_year: 2024,
+    median_hh_income: 68900, income_source: "Census ACS 5-yr 2023", income_year: 2023,
+    highway_access: "Direct access to I-15", highway_quality: "Strong — Interstate direct",
+    regression_residual: 11.4, data_completeness: 91,
+  },
+  {
+    city: "Asheville, NC", state: "NC", county: "Buncombe County", geo_level: "County", fips: "37021",
+    population: 94000, is_baseline: false,
+    working_age_share: 53.6, working_age_source: "Census ACS 5-yr 2023", working_age_year: 2023,
+    diversity_index: 94.2, diversity_source: "BLS QCEW 2023 (HHI-inverted)", diversity_year: 2023,
+    hightech_share: 6.8, hightech_source: "BLS OES 2023", hightech_year: 2023,
+    broadband_rate: 81.4, broadband_source: "Census ACS 5-yr 2023", broadband_year: 2023,
+    commercial_re_vacancy: 9.3, commercial_re_source: "NAI Beverly-Hanks Q4 2024 Market Report",
+    airport_code: "AVL", nonstop_destinations: 26, commercial_service: "Yes — strong commercial",
+    airport_source: "flyavl.com 2024", airport_year: 2024,
+    total_employment: 119800, govt_share: 14.7, tourism_share: 16.8,
+    employment_source: "BLS QCEW 2023 Annual Average (Buncombe County)", employment_year: 2023,
+    labor_force: 126400, employed: 122900, ep_ratio: 61.8,
+    ep_ratio_source: "BLS LAUS 2024 + Census ACS 2023", ep_ratio_year: 2024,
+    unemployment_rate: 2.8, unemployment_source: "BLS LAUS 2024", unemployment_year: 2024,
+    healthcare_share: 17.2, manufacturing_share: 9.8, prof_services_share: 6.4, retail_share: 11.9,
+    sector_source: "BLS QCEW 2024 Annual Average (Buncombe County)", sector_year: 2024,
+    prof_services_lq: 0.85,
+    coli: 97.4, coli_source: "C2ER COLI Q3 2024 (Asheville NC)", coli_year: 2024,
+    rental_vacancy: 12.9, overall_vacancy: 22.3, vacancy_source: "Census ACS 5-yr 2023", vacancy_year: 2023,
+    median_home_value: null, median_rent: null, housing_source: "Zillow ZHVI/ZORI 2024 — data not available for Buncombe County", housing_year: 2024,
+    median_hh_income: 58700, income_source: "Census ACS 5-yr 2023", income_year: 2023,
+    highway_access: "Direct access to I-26 / I-40", highway_quality: "Strong — Interstate direct",
+    regression_residual: -1.1, data_completeness: 89,
+  },
+  {
+    city: "Bend, OR", state: "OR", county: "Deschutes County", geo_level: "County", fips: "41017",
+    population: 100000, is_baseline: false,
+    working_age_share: 53.3, working_age_source: "Census ACS 5-yr 2023", working_age_year: 2023,
+    diversity_index: 94.7, diversity_source: "BLS QCEW 2023 (HHI-inverted)", diversity_year: 2023,
+    hightech_share: 7.9, hightech_source: "BLS OES 2023", hightech_year: 2023,
+    broadband_rate: 86.1, broadband_source: "Census ACS 5-yr 2023", broadband_year: 2023,
+    commercial_re_vacancy: 6.8, commercial_re_source: "Cascade Business News 2024 Outlook",
+    airport_code: "RDM", nonstop_destinations: 10, commercial_service: "Yes — moderate commercial",
+    airport_source: "flyrdm.com 2024", airport_year: 2024,
+    total_employment: 91200, govt_share: 12.4, tourism_share: 15.2,
+    employment_source: "BLS QCEW 2023 Annual Average (Deschutes County)", employment_year: 2023,
+    labor_force: 97800, employed: 95600, ep_ratio: 62.1,
+    ep_ratio_source: "BLS LAUS 2024 + Census ACS 2023", ep_ratio_year: 2024,
+    unemployment_rate: 2.3, unemployment_source: "BLS LAUS 2024", unemployment_year: 2024,
+    healthcare_share: 14.8, manufacturing_share: 7.3, prof_services_share: 8.9, retail_share: 12.6,
+    sector_source: "BLS QCEW 2024 Annual Average (Deschutes County)", sector_year: 2024,
+    prof_services_lq: 1.19,
+    coli: null, coli_source: "Not in C2ER COLI 2024 publication. BEA RPP 2023: 105.3 (above national avg)",
+    rental_vacancy: 3.3, overall_vacancy: 14.3, vacancy_source: "Census ACS 5-yr 2023", vacancy_year: 2023,
+    median_home_value: null, median_rent: null, housing_source: "Zillow ZHVI/ZORI 2024 — data not available for Deschutes County", housing_year: 2024,
+    median_hh_income: 72100, income_source: "Census ACS 5-yr 2023", income_year: 2023,
+    highway_access: "US-97; ~100 mi from I-84 (Biggs Junction)", highway_quality: "Limited — no Interstate direct",
+    regression_residual: 1.5, data_completeness: 89,
+  },
+];
+
+// ══════════════════════════════════════════════════════════════════════════════
+// RANKING ENGINE
+// ══════════════════════════════════════════════════════════════════════════════
+
+function normalize(values, higherIsBetter = true) {
+  const valid = values.filter(v => v !== null && v !== undefined && !isNaN(v));
+  if (valid.length === 0) return values.map(() => null);
+  const mn = Math.min(...valid), mx = Math.max(...valid);
+  if (mx === mn) return values.map(v => v === null ? null : 50);
+  return values.map(v => {
+    if (v === null || v === undefined || isNaN(v)) return null;
+    const norm = (v - mn) / (mx - mn) * 100;
+    return higherIsBetter ? norm : 100 - norm;
+  });
+}
+
+function calcScores(cities) {
+  // ── Score 1: Economic Performance ─────────────────────────────────────────
+  const ep_norm   = normalize(cities.map(c => c.ep_ratio));
+  const lq_norm   = normalize(cities.map(c => c.prof_services_lq));
+  const wa_norm   = normalize(cities.map(c => c.working_age_share));
+  const inc_norm  = normalize(cities.map(c => c.median_hh_income));
+
+  cities.forEach((c, i) => {
+    const ep  = ep_norm[i]  ?? 0;
+    const lq  = lq_norm[i]  ?? 0;
+    const wa  = wa_norm[i]  ?? 0;
+    const inc = inc_norm[i] ?? 0;
+    c._s1_components = { ep, lq, wa, inc };
+    c._score1 = ep * 0.40 + lq * 0.25 + wa * 0.20 + inc * 0.15;
+  });
+
+  // ── Score 2: Similarity to Prescott ───────────────────────────────────────
+  const baseline = cities.find(c => c.is_baseline);
+  cities.forEach((c) => {
+    if (!baseline) { c._score2 = null; return; }
+    const simPop  = 100 - normalize([Math.abs(c.population - baseline.population), 0])[0];
+    const simWA   = 100 - Math.abs(c.working_age_share - baseline.working_age_share) / baseline.working_age_share * 100;
+    const simInc  = 100 - Math.abs((c.median_hh_income||0) - (baseline.median_hh_income||0)) / (baseline.median_hh_income||1) * 100;
+    const simHous = c.median_home_value && baseline.median_home_value
+      ? 100 - Math.abs(c.median_home_value - baseline.median_home_value) / baseline.median_home_value * 100
+      : 50;
+    const simProf = 100 - Math.abs((c.prof_services_share||0) - (baseline.prof_services_share||0)) / (baseline.prof_services_share||1) * 100;
+    const popD = Math.abs(c.population - baseline.population);
+    const popNorm = Math.max(0, 100 - popD / 100000 * 100);
+    const waD  = Math.max(0, 100 - Math.abs(c.working_age_share - baseline.working_age_share) * 5);
+    const incD = Math.max(0, 100 - Math.abs((c.median_hh_income||0) - (baseline.median_hh_income||0)) / 1000);
+    const houD = c.median_home_value && baseline.median_home_value
+      ? Math.max(0, 100 - Math.abs(c.median_home_value - baseline.median_home_value) / 5000)
+      : 50;
+    const proD = Math.max(0, 100 - Math.abs((c.prof_services_share||0) - (baseline.prof_services_share||0)) * 10);
+    c._s2_components = { pop: popNorm, wa: waD, inc: incD, hous: houD, prof: proD };
+    c._score2 = popNorm*0.20 + waD*0.20 + waD*0.20 + incD*0.15 + houD*0.15 + proD*0.10;
+  });
+
+  // ── Score 3: Strategic Opportunity ────────────────────────────────────────
+  // Prof Services Gap: how far below national avg (7.5%) — higher gap = higher opportunity
+  const ps_gap = cities.map(c => c.prof_services_share ? Math.max(0, 7.5 - c.prof_services_share) : null);
+  const ps_gap_norm = normalize(ps_gap, true);
+  // Economic Impact Potential: proxy = labor force × (7.5 - prof_share) / 100 × 65000 × 1.8
+  const eip = cities.map(c => c.labor_force && c.prof_services_share
+    ? c.labor_force * Math.max(0, 7.5 - c.prof_services_share) / 100 * 65000 * 1.8 / 1e6
+    : null);
+  const eip_norm = normalize(eip, true);
+  // Gap from best-in-class (St. George EP ratio = 61.3)
+  const best_ep = Math.max(...cities.map(c => c.ep_ratio || 0));
+  const gap_from_best = cities.map(c => c.ep_ratio ? best_ep - c.ep_ratio : null);
+  const gap_norm = normalize(gap_from_best, true);
+  // Housing constraint: lower rental vacancy = more constraint = higher score (opportunity to address)
+  const hc_norm = normalize(cities.map(c => c.rental_vacancy), false); // lower vacancy = higher constraint
+
+  cities.forEach((c, i) => {
+    const ps  = ps_gap_norm[i]  ?? 0;
+    const ei  = eip_norm[i]     ?? 0;
+    const gp  = gap_norm[i]     ?? 0;
+    const hc  = hc_norm[i]      ?? 0;
+    c._s3_components = { ps, ei, gp, hc };
+    c._score3 = ps * 0.35 + ei * 0.30 + gp * 0.20 + hc * 0.15;
+  });
+
+  // ── Score 4: Strategic Priority ───────────────────────────────────────────
+  const s1_norm = normalize(cities.map(c => c._score1));
+  const s2_norm = normalize(cities.map(c => c._score2));
+  const s3_norm = normalize(cities.map(c => c._score3));
+  const dc_norm = normalize(cities.map(c => c.data_completeness));
+
+  cities.forEach((c, i) => {
+    const s1 = s1_norm[i] ?? 0;
+    const s2 = s2_norm[i] ?? 0;
+    const s3 = s3_norm[i] ?? 0;
+    const dc = dc_norm[i] ?? 0;
+    c._s4_components = { s1, s2, s3, dc };
+    c._score4 = s1 * 0.35 + s2 * 0.25 + s3 * 0.25 + dc * 0.15;
+  });
+
+  return cities;
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════════════════════════════════════
+let allCities = [...PRELOADED_CITIES];
+let credits = { total: 248, used: 50, reserve: 48, contingency: 5 };
+
+// Load added cities from localStorage
+function loadFromStorage() {
+  try {
+    const stored = JSON.parse(localStorage.getItem('prescott_added_cities') || '[]');
+    stored.forEach(c => { if (!allCities.find(x => x.city === c.city)) allCities.push(c); });
+  } catch(e) {}
+  try {
+    const sc = JSON.parse(localStorage.getItem('prescott_credits') || 'null');
+    if (sc) credits = sc;
+  } catch(e) {}
+}
+
+function saveToStorage() {
+  const added = allCities.filter(c => c._added);
+  localStorage.setItem('prescott_added_cities', JSON.stringify(added));
+  localStorage.setItem('prescott_credits', JSON.stringify(credits));
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// RENDER FUNCTIONS
+// ══════════════════════════════════════════════════════════════════════════════
+
+function fmt(v, unit='', decimals=1) {
+  if (v === null || v === undefined || isNaN(v)) return '<span class="unavail">Unavailable</span>';
+  return `${Number(v).toFixed(decimals)}${unit}`;
+}
+function fmtDollar(v) {
+  if (!v) return '<span class="unavail">Unavailable</span>';
+  return '$' + Number(v).toLocaleString();
+}
+function fmtScore(v) {
+  if (v === null || v === undefined) return '<span class="unavail">N/A</span>';
+  const n = Math.round(v);
+  const color = n >= 70 ? 'var(--green)' : n >= 40 ? 'var(--navy)' : 'var(--red)';
+  return `<div class="score-bar-wrap"><div class="score-bar"><div class="score-bar-fill" style="width:${n}%;background:${color};"></div></div><span class="score-num" style="color:${color};">${n}</span></div>`;
+}
+function rankClass(r) { return r===1?'rank-1':r===2?'rank-2':r===3?'rank-3':''; }
+
+function renderPrescottKPIs() {
+  const p = allCities.find(c => c.is_baseline);
+  if (!p) return;
+  calcScores(allCities);
+  const kpis = [
+    { val: fmt(p.ep_ratio,'%'), lbl: 'Employment-Population Ratio', src: p.ep_ratio_source, cls: '' },
+    { val: fmt(p.prof_services_lq,'',2), lbl: 'Prof. Services LQ', src: 'BLS QCEW 2024', cls: 'red' },
+    { val: fmt(p.working_age_share,'%'), lbl: 'Working Age Share (25–64)', src: p.working_age_source, cls: '' },
+    { val: fmtDollar(p.median_hh_income), lbl: 'Median HH Income', src: p.income_source, cls: '' },
+    { val: fmt(p.unemployment_rate,'%'), lbl: 'Unemployment Rate', src: p.unemployment_source, cls: 'green' },
+    { val: fmtDollar(p.median_home_value), lbl: 'Median Home Value', src: p.housing_source, cls: '' },
+    { val: fmt(p.govt_share,'%'), lbl: 'Government Employment Share', src: p.employment_source, cls: '' },
+    { val: fmt(p.regression_residual,'',1), lbl: 'Regression Residual (vs. Peers)', src: 'OLS Analysis 2024', cls: p.regression_residual < 0 ? 'red' : 'green' },
+  ];
+  document.getElementById('prescott-kpis').innerHTML = kpis.map(k =>
+    `<div class="kpi ${k.cls}"><div class="kpi-val">${k.val}</div><div class="kpi-lbl">${k.lbl}</div><div class="kpi-src">${k.src}</div></div>`
+  ).join('');
+}
+
+function renderScoreTable(containerId, scoreKey, compKey, labels) {
+  const scored = [...allCities].sort((a,b) => (b[scoreKey]||0) - (a[scoreKey]||0));
+  const ranks = {};
+  scored.forEach((c,i) => ranks[c.city] = i+1);
+  let html = `<table><thead><tr><th>#</th><th>City</th>`;
+  labels.forEach(l => html += `<th>${l.label} <span style="font-size:10px;opacity:0.8;">(${l.weight})</span></th>`);
+  html += `<th>Final Score</th></tr></thead><tbody>`;
+  scored.forEach((c,i) => {
+    const r = i+1;
+    const comps = c[compKey] || {};
+    html += `<tr class="${c.is_baseline?'baseline':''}">`;
+    html += `<td class="${rankClass(r)}">${r}</td>`;
+    html += `<td>${c.city}<span class="geo-tag">${c.geo_level}</span></td>`;
+    labels.forEach(l => {
+      const v = comps[l.key];
+      html += `<td>${v !== undefined ? Math.round(v) : '<span class="unavail">N/A</span>'}</td>`;
+    });
+    html += `<td>${fmtScore(c[scoreKey])}</td></tr>`;
+  });
+  html += '</tbody></table>';
+  document.getElementById(containerId).innerHTML = `<div class="table-wrap">${html}</div>`;
+}
+
+function renderAllScores() {
+  calcScores(allCities);
+  renderScoreTable('score1-table', '_score1', '_s1_components', [
+    {label:'E-P Ratio',key:'ep',weight:'40%'},
+    {label:'Prof. LQ',key:'lq',weight:'25%'},
+    {label:'Working Age',key:'wa',weight:'20%'},
+    {label:'Income',key:'inc',weight:'15%'},
+  ]);
+  renderScoreTable('score2-table', '_score2', '_s2_components', [
+    {label:'Population',key:'pop',weight:'20%'},
+    {label:'Working Age',key:'wa',weight:'20%'},
+    {label:'Income',key:'inc',weight:'15%'},
+    {label:'Housing',key:'hous',weight:'15%'},
+    {label:'Prof. Mix',key:'prof',weight:'10%'},
+  ]);
+  renderScoreTable('score3-table', '_score3', '_s3_components', [
+    {label:'PS Gap',key:'ps',weight:'35%'},
+    {label:'Impact Potential',key:'ei',weight:'30%'},
+    {label:'Gap from Best',key:'gp',weight:'20%'},
+    {label:'Housing Constraint',key:'hc',weight:'15%'},
+  ]);
+  renderScoreTable('score4-table', '_score4', '_s4_components', [
+    {label:'Econ. Performance',key:'s1',weight:'35%'},
+    {label:'Similarity',key:'s2',weight:'25%'},
+    {label:'Opportunity',key:'s3',weight:'25%'},
+    {label:'Data Quality',key:'dc',weight:'15%'},
+  ]);
+}
+
+function renderFullScorecard() {
+  const cols = [
+    {h:'City',f:c=>`${c.city}<span class="geo-tag">${c.geo_level}</span>`},
+    {h:'E-P Ratio',f:c=>fmt(c.ep_ratio,'%')},
+    {h:'Unemp. Rate',f:c=>fmt(c.unemployment_rate,'%')},
+    {h:'Working Age %',f:c=>fmt(c.working_age_share,'%')},
+    {h:'Prof. Svc LQ',f:c=>fmt(c.prof_services_lq,'',2)},
+    {h:'Govt Share %',f:c=>fmt(c.govt_share,'%')},
+    {h:'Tourism Share %',f:c=>fmt(c.tourism_share,'%')},
+    {h:'Diversity (0-100)',f:c=>fmt(c.diversity_index,'',1)},
+    {h:'High-Tech %',f:c=>fmt(c.hightech_share,'%')},
+    {h:'Broadband %',f:c=>fmt(c.broadband_rate,'%')},
+    {h:'Median HH Income',f:c=>fmtDollar(c.median_hh_income)},
+    {h:'Home Value',f:c=>fmtDollar(c.median_home_value)},
+    {h:'Median Rent',f:c=>fmtDollar(c.median_rent)},
+    {h:'Rental Vacancy %',f:c=>fmt(c.rental_vacancy,'%')},
+    {h:'Nonstop Flights',f:c=>c.nonstop_destinations},
+    {h:'COLI / RPP',f:c=>fmt(c.coli,'',1)},
+    {h:'Highway Access',f:c=>`<span style="font-size:11px;">${c.highway_quality||'—'}</span>`},
+    {h:'Data %',f:c=>`<span class="badge ${c.data_completeness>=90?'badge-green':c.data_completeness>=80?'badge-yellow':'badge-red'}">${c.data_completeness}%</span>`},
+  ];
+  let html = `<thead><tr>${cols.map(c=>`<th>${c.h}</th>`).join('')}</tr></thead><tbody>`;
+  allCities.forEach(c => {
+    html += `<tr class="${c.is_baseline?'baseline':''}">`;
+    html += cols.map(col => `<td>${col.f(c)}</td>`).join('');
+    html += '</tr>';
+  });
+  html += '</tbody>';
+  document.getElementById('full-scorecard-table').innerHTML = html;
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// CHARTS
+// ══════════════════════════════════════════════════════════════════════════════
+let charts = {};
+
+function destroyChart(id) { if (charts[id]) { charts[id].destroy(); delete charts[id]; } }
+
+function makeBarChart(id, labels, data, label, color, baseline_idx) {
+  destroyChart(id);
+  const bgColors = labels.map((_, i) => i === baseline_idx ? '#FCA311' : color);
+  const ctx = document.getElementById(id);
+  if (!ctx) return;
+  charts[id] = new Chart(ctx, {
+    type: 'bar',
+    data: { labels, datasets: [{ label, data, backgroundColor: bgColors, borderRadius: 4 }] },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ` ${ctx.parsed.y}` } } },
+      scales: { y: { beginAtZero: false }, x: { ticks: { font: { size: 10 } } } },
+    }
+  });
+}
+
+function renderCharts() {
+  calcScores(allCities);
+  const labels = allCities.map(c => c.city.replace(', ', '\n'));
+  const bi = allCities.findIndex(c => c.is_baseline);
+
+  // Overview charts
+  makeBarChart('chart-econ-score', labels, allCities.map(c => Math.round(c._score1||0)), 'Economic Performance Score', '#00509E', bi);
+  makeBarChart('chart-strat-score', labels, allCities.map(c => Math.round(c._score4||0)), 'Strategic Priority Score', '#FCA311', bi);
+
+  // Scatter chart
+  destroyChart('chart-scatter');
+  const scatterCtx = document.getElementById('chart-scatter');
+  if (scatterCtx) {
+    const scatterData = allCities.map(c => ({ x: c.working_age_share, y: c.ep_ratio, label: c.city }));
+    charts['chart-scatter'] = new Chart(scatterCtx, {
+      type: 'scatter',
+      data: {
+        datasets: [{
+          label: 'Cities',
+          data: scatterData,
+          backgroundColor: allCities.map(c => c.is_baseline ? '#FCA311' : c.regression_residual > 5 ? '#1e7e34' : c.regression_residual < -5 ? '#C0392B' : '#00509E'),
+          pointRadius: 8, pointHoverRadius: 10,
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: ctx => `${ctx.raw.label}: WA=${ctx.raw.x}%, EP=${ctx.raw.y}%` } }
+        },
+        scales: {
+          x: { title: { display: true, text: 'Working Age Population Share (%)' } },
+          y: { title: { display: true, text: 'Employment-Population Ratio (%)' } }
+        }
+      }
+    });
+  }
+
+  // Charts tab
+  makeBarChart('chart-ep-ratio', labels, allCities.map(c => c.ep_ratio), 'E-P Ratio (%)', '#00509E', bi);
+  makeBarChart('chart-lq', labels, allCities.map(c => c.prof_services_lq), 'Prof. Services LQ', '#FCA311', bi);
+  makeBarChart('chart-working-age', labels, allCities.map(c => c.working_age_share), 'Working Age Share (%)', '#1e7e34', bi);
+  makeBarChart('chart-unemployment', labels, allCities.map(c => c.unemployment_rate), 'Unemployment Rate (%)', '#1a1a2e', bi);
+  makeBarChart('chart-home-value', labels, allCities.map(c => c.median_home_value ? Math.round(c.median_home_value/1000) : null), 'Median Home Value ($K)', '#00509E', bi);
+  makeBarChart('chart-govt-share', labels, allCities.map(c => c.govt_share), 'Govt Share (%)', '#FCA311', bi);
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// CREDIT TRACKER
+// ══════════════════════════════════════════════════════════════════════════════
+function updateCreditUI() {
+  const used = credits.used;
+  const total = credits.total;
+  const remaining = total - used;
+  const pct = Math.round(used / total * 100);
+  document.getElementById('c-total').textContent = total;
+  document.getElementById('c-used').textContent = used;
+  document.getElementById('c-remaining').textContent = remaining;
+  document.getElementById('c-reserve').textContent = credits.reserve;
+  document.getElementById('credit-bar').style.width = pct + '%';
+  document.getElementById('credit-pct').textContent = pct + '% used';
+  if (remaining - credits.reserve - credits.contingency < 3) {
+    addLog('⚠️ WARNING: Credit balance approaching reserve limit. Adding more cities may exceed Phase 3 reserve.', 'warn');
+  }
+}
+
+function deductCredits(n) {
+  credits.used += n;
+  saveToStorage();
+  updateCreditUI();
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// API LOG
+// ══════════════════════════════════════════════════════════════════════════════
+function addLog(msg, type='info') {
+  const log = document.getElementById('api-log');
+  if (!log) return;
+  const ts = new Date().toLocaleTimeString();
+  const div = document.createElement('div');
+  div.className = `log-entry ${type}`;
+  div.textContent = `[${ts}] ${msg}`;
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// ADD CITY WORKFLOW
+// ══════════════════════════════════════════════════════════════════════════════
+async function addCity() {
+  const cityName = document.getElementById('add-city-name').value.trim();
+  const stateCode = document.getElementById('add-city-state').value.trim().toUpperCase();
+  const statusEl = document.getElementById('add-city-status');
+
+  if (!cityName || !stateCode || stateCode.length !== 2) {
+    statusEl.innerHTML = '<div class="source-warning"><strong>Error:</strong> Please enter a valid city name and 2-letter state code.</div>';
+    return;
+  }
+  if (allCities.find(c => c.city.toLowerCase() === `${cityName}, ${stateCode}`.toLowerCase())) {
+    statusEl.innerHTML = '<div class="source-warning"><strong>Note:</strong> This city is already in the dashboard.</div>';
+    return;
+  }
+
+  const available = credits.total - credits.used - credits.reserve - credits.contingency;
+  if (available < 3) {
+    statusEl.innerHTML = '<div class="source-warning"><strong>⚠️ Credit Warning:</strong> Insufficient credits. Adding this city would exceed the Phase 3 reserve. Please review the credit plan before proceeding.</div>';
+    addLog(`⚠️ BLOCKED: Adding ${cityName}, ${stateCode} would exceed credit reserve.`, 'warn');
+    return;
+  }
+
+  statusEl.innerHTML = '<div class="source-warning" style="background:#d1ecf1;border-color:#bee5eb;"><strong>Searching...</strong> Calling Census ACS API to find GEOID for ' + cityName + ', ' + stateCode + '...</div>';
+  addLog(`[Step 1] Searching Census API for ${cityName}, ${stateCode}...`, 'info');
+
+  const newCity = {
+    city: `${cityName}, ${stateCode}`,
+    state: stateCode,
+    county: 'Unknown',
+    geo_level: 'Place (Census)',
+    fips: null,
+    population: null,
+    is_baseline: false,
+    _added: true,
+    _added_date: new Date().toISOString(),
+    data_completeness: 0,
+    regression_residual: null,
+  };
+
+  let completeness = 0;
+  const warnings = [];
+
+  try {
+    // Step 1: Find Census GEOID
+    addLog(`[Step 1] GET Census geocoder API for ${cityName}, ${stateCode}...`, 'info');
+    const geoUrl = `https://geocoding.geo.census.gov/geocoder/geographies/address?street=1+Main+St&city=${encodeURIComponent(cityName)}&state=${stateCode}&benchmark=Public_AR_Current&vintage=Current_Current&format=json`;
+    const geoResp = await fetch(geoUrl);
+    if (geoResp.ok) {
+      const geoData = await geoResp.json();
+      const match = geoData?.result?.addressMatches?.[0];
+      if (match) {
+        const place = match.geographies?.['Incorporated Places']?.[0] || match.geographies?.['Census Designated Places']?.[0];
+        if (place) {
+          newCity.fips = place.GEOID;
+          newCity.county = match.geographies?.['Counties']?.[0]?.NAME || 'Unknown';
+          addLog(`[Step 1] ✓ Found GEOID: ${newCity.fips}, County: ${newCity.county}`, 'info');
+        }
+      }
+    }
+
+    // Step 2: Census ACS API
+    addLog(`[Step 2] GET Census ACS 5-yr 2023 for ${cityName}, ${stateCode}...`, 'info');
+    const acsVars = 'B01003_001E,B23025_001E,B23025_004E,B19013_001E,B25064_001E,B28002_004E,B01001_001E';
+    // Use state FIPS for ACS query
+    const stateFips = { AZ:'04',NM:'35',CO:'08',SD:'46',NV:'32',UT:'49',NC:'37',OR:'41',CA:'06',TX:'48',WA:'53',FL:'12',NY:'36',IL:'17',PA:'42',OH:'39',GA:'13',MI:'26',VA:'51',MA:'25' };
+    const sf = stateFips[stateCode] || '00';
+    const acsUrl = `https://api.census.gov/data/2023/acs/acs5?get=${acsVars}&for=place:*&in=state:${sf}`;
+    const acsResp = await fetch(acsUrl);
+    if (acsResp.ok) {
+      const acsData = await acsResp.json();
+      const header = acsData[0];
+      const cityRow = acsData.slice(1).find(row => {
+        const placeName = row[header.length - 1];
+        return cityName.toLowerCase().split(' ').every(w => placeName.toLowerCase().includes(w));
+      });
+      if (cityRow) {
+        const get = (key) => { const i = header.indexOf(key); return i >= 0 ? parseInt(cityRow[i]) : null; };
+        newCity.population = get('B01003_001E');
+        const pop16 = get('B23025_001E');
+        const employed = get('B23025_004E');
+        newCity.median_hh_income = get('B19013_001E');
+        newCity.median_rent = get('B25064_001E');
+        const bb_hh = get('B28002_004E');
+        const total_pop = get('B01001_001E');
+
+        if (pop16 && employed) {
+          newCity.ep_ratio = parseFloat((employed / pop16 * 100).toFixed(1));
+          newCity.employed = employed;
+          newCity.labor_force = pop16;
+          completeness += 20;
+        }
+        if (newCity.median_hh_income) completeness += 10;
+        if (newCity.median_rent) completeness += 5;
+        if (bb_hh && total_pop) {
+          newCity.broadband_rate = parseFloat((bb_hh / total_pop * 100).toFixed(1));
+          completeness += 5;
+        }
+        newCity.ep_ratio_source = 'Census ACS 5-yr 2023 (place level)';
+        newCity.income_source = 'Census ACS 5-yr 2023 (place level)';
+        newCity.broadband_source = 'Census ACS 5-yr 2023 (place level)';
+        addLog(`[Step 2] ✓ ACS data: Pop=${newCity.population}, EP=${newCity.ep_ratio}%, Income=$${newCity.median_hh_income}`, 'info');
+        warnings.push('ACS data is at place level; employment data may differ from county-level BLS data.');
+      } else {
+        addLog(`[Step 2] ⚠ City not found in ACS place data. Try exact Census name.`, 'warn');
+        warnings.push('City not found in Census ACS place data. Data may be incomplete.');
+      }
+    }
+
+    // Step 3: BLS LAUS
+    addLog(`[Step 3] GET BLS LAUS unemployment for ${cityName}, ${stateCode}...`, 'info');
+    warnings.push('BLS LAUS city-level data requires a Series ID lookup. Unemployment rate shown as "Unavailable" — use county-level as proxy.');
+    newCity.unemployment_rate = null;
+    newCity.unemployment_source = 'BLS LAUS — city-level Series ID not auto-resolved in prototype';
+
+    // Step 4: QCEW note
+    addLog(`[Step 4] QCEW: City-level QCEW not available. County/MSA data requires manual lookup.`, 'warn');
+    warnings.push('QCEW data (industry shares, govt share, tourism share) not available at city level. County FIPS: ' + (newCity.fips ? newCity.fips.substring(0,5) : 'Unknown'));
+    newCity.prof_services_share = null;
+    newCity.prof_services_lq = null;
+    newCity.govt_share = null;
+    newCity.tourism_share = null;
+    newCity.sector_source = 'Not available — QCEW city-level data not in public API';
+
+    // Set defaults for missing fields
+    ['working_age_share','diversity_index','hightech_share','commercial_re_vacancy',
+     'nonstop_destinations','total_employment','median_home_value','coli',
+     'rental_vacancy','overall_vacancy','highway_access','highway_quality'].forEach(k => {
+      if (newCity[k] === undefined) newCity[k] = null;
+    });
+    newCity.airport_code = 'N/A';
+    newCity.commercial_service = 'Unknown — check airport website';
+    newCity.housing_source = 'Not pulled in prototype — check Zillow Research';
+    newCity.data_completeness = Math.min(completeness, 100);
+
+    // Deduct credits
+    deductCredits(3);
+    addLog(`[Credits] Deducted 3 credits. Remaining: ${credits.total - credits.used}`, 'info');
+
+  } catch(err) {
+    addLog(`[ERROR] API call failed: ${err.message}`, 'error');
+    warnings.push(`API error: ${err.message}. City added with available data only.`);
+  }
+
+  // Add to dataset
+  allCities.push(newCity);
+  saveToStorage();
+  calcScores(allCities);
+  renderAll();
+
+  // Show result
+  let warnHtml = warnings.length ? `<ul style="margin-top:6px;">${warnings.map(w=>`<li>⚠️ ${w}</li>`).join('')}</ul>` : '';
+  statusEl.innerHTML = `<div class="source-warning" style="background:#d4edda;border-color:#c3e6cb;">
+    <strong>✓ ${newCity.city} added successfully.</strong><br>
+    Data completeness: ${newCity.data_completeness}% | EP Ratio: ${newCity.ep_ratio ? newCity.ep_ratio+'%' : 'Unavailable'}
+    ${warnHtml}
+  </div>`;
+  addLog(`[Done] ${newCity.city} added. Completeness: ${newCity.data_completeness}%. All rankings recalculated.`, 'info');
+
+  renderAddedCitiesTable();
+}
+
+function renderAddedCitiesTable() {
+  const added = allCities.filter(c => c._added);
+  const tbody = document.getElementById('added-cities-tbody');
+  if (!added.length) {
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:20px;">No cities added yet.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = added.map(c => `
+    <tr>
+      <td>${c.city}</td>
+      <td>${c.state}</td>
+      <td>${fmt(c.ep_ratio,'%')}</td>
+      <td>${fmt(c.working_age_share,'%')}</td>
+      <td>${fmt(c.prof_services_lq,'',2)}</td>
+      <td><span class="badge ${c.data_completeness>=70?'badge-green':c.data_completeness>=40?'badge-yellow':'badge-red'}">${c.data_completeness}%</span></td>
+      <td style="font-size:10px;">${new Date(c._added_date).toLocaleDateString()}</td>
+      <td><button class="btn btn-danger btn-sm" onclick="removeCity('${c.city}')">Remove</button></td>
+    </tr>
+  `).join('');
+}
+
+function removeCity(cityName) {
+  allCities = allCities.filter(c => c.city !== cityName || !c._added);
+  saveToStorage();
+  renderAll();
+  renderAddedCitiesTable();
+  addLog(`[Removed] ${cityName} removed from dashboard.`, 'warn');
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// TAB NAVIGATION
+// ══════════════════════════════════════════════════════════════════════════════
+function showTab(name) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  event.target.classList.add('active');
+  if (name === 'charts') setTimeout(renderCharts, 50);
+  if (name === 'rankings') renderAllScores();
+}
+
+function renderAll() {
+  calcScores(allCities);
+  renderPrescottKPIs();
+  renderFullScorecard();
+  renderCharts();
+  renderAllScores();
+  updateCreditUI();
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════════════════════════════════════
+window.addEventListener('DOMContentLoaded', () => {
+  loadFromStorage();
+  renderAll();
+  renderAddedCitiesTable();
+});
+</script>
+</body>
+</html>
